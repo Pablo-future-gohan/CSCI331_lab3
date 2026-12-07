@@ -13,7 +13,7 @@ public class lab3 {
         if (args[0].equals("train")){
             train(args[1], args[2], args[3], args[4]);
         } else if (args[0].equals("predict")) {
-
+            predict(args[1], args[2], args[3]);
         } else {
             System.out.println("Please choose either train or predict");
         }
@@ -116,6 +116,40 @@ public class lab3 {
     /// @param featuresPath: features file
     /// @param hypothosisPath: where to write predictions
     static void predict(String examplePath, String featuresPath, String hypothosisPath){
+        ArrayList<String> features = loadFeatures(featuresPath);
+        Node root;
+        try(ObjectInputStream ois = new ObjectInputStream(Files.newInputStream(Path.of(hypothosisPath)))){
+            root = (Node) ois.readObject();
+        } catch(IOException | ClassNotFoundException e){
+            throw new RuntimeException(e);
+        }
+
+        ArrayList<Snippet> snippets = new ArrayList<>();
+
+        try(BufferedReader reader = Files.newBufferedReader(Path.of(examplePath))) {
+
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line=line.toLowerCase();
+                //snippets.add(new Snippet(line, featureValues(line, features), 0));
+                ArrayList<Boolean> featureVals = featureValues(line, features);
+
+                Node current=root;
+                while(current.featureIndex!=-1){
+                    if(featureVals.get(current.featureIndex)==true){
+                        current=current.trueChild;
+                    }  else{
+                        current=current.falseChild;
+                    }
+                }
+                System.out.println(current.language);
+
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+            throw new RuntimeException(e);
+        }
+
 
     }
 
