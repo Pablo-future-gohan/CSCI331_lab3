@@ -1,30 +1,33 @@
-import java.io.BufferedReader;
-import java.io.FileReader;
+import java.io.*;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.nio.file.Files;
-import java.io.IOException;
 import java.util.Locale;
 
-/// Danie  "Pablo" Popovich
-/// this program takes hundreds of random 15 word snippets from various wiki
-/// pages in English and Dutch to train a decision tree model
-/// December 7, 2026
 public class lab3 {
 
     static final int MAX_DEPTH = 3;
     public static void main(String[] args) {
 
-        ArrayList<String> features = new ArrayList<>(); //list of features
+        if (args[0].equals("train")){
+            train(args[1], args[2], args[3], args[4]);
+        } else if (args[0].equals("predict")) {
 
-        //each string is each line in the train model and with a T/F in each column,
-        // corresponding to the features and whether it contains the feature or not
-        ArrayList<String> categories = new ArrayList<>();
+        } else {
+            System.out.println("Please choose either train or predict");
+        }
 
 
+    }
+
+    /// reads the features file
+    /// @param featurePath name of the feature file
+    /// @return list of the features
+    public static ArrayList<String> loadFeatures(String featurePath){
+        ArrayList<String> features = new ArrayList<>();
         //reads feature file
-        Path featureFile = Path.of(args[1]);
+        Path featureFile = Path.of(featurePath);
         try(BufferedReader reader = Files.newBufferedReader(featureFile)) {
             String line;
             while ((line = reader.readLine()) != null) {
@@ -34,25 +37,48 @@ public class lab3 {
             e.printStackTrace();
             throw new RuntimeException(e);
         }
+        return features;
+
+    }
+
+    /// this makes a T/F list for each feature
+    /// @param text: the 15 wrod snippet
+    /// @param features: thelist of features
+    /// @return a list of boolean values where T says a snippet has a feature, and F means it doesnt
+    static ArrayList<Boolean> featureValues(String text, ArrayList<String> features){
+        ArrayList<Boolean> values = new ArrayList<>();
+        for(String f: features){
+            values.add(text.toLowerCase().contains(f));
+        }
+        return values;
+    }
+
+    /// this trains the model
+    /// @param examplePath: file of the stuff to train on
+    /// @param featuresPath: features to split on
+    /// @param hypothosisOut: file to write to
+    /// @param learningType: decision tree or adaboost
+    public static void train(String examplePath, String featuresPath, String hypothosisOut, String learningType){
+        ArrayList<String> features = loadFeatures(featuresPath); //list of features
+
+        //each string is each line in the train model and with a T/F in each column,
+        // corresponding to the features and whether it contains the feature or not
+        ArrayList<String> categories = new ArrayList<>();
+
+
+        ArrayList<Snippet> snippets = new ArrayList<>();
 
 
         //this reads the train file and for each line gives a T/F value for each feature
-        Path trainFile = Path.of(args[0]);
+        Path trainFile = Path.of(examplePath);
         try(BufferedReader reader = Files.newBufferedReader(trainFile)) {
             String line;
             while ((line = reader.readLine()) != null) {
                 String lang = line.substring(0,line.indexOf("|"));
                 String s = lang;
-                line=line.substring(3);
+                line=line.substring(line.indexOf("|")+1);
                 line=line.toLowerCase();
-                for(String f: features){
-                    if(line.contains(f)){
-                        s+=" T";
-                    } else{
-                        s+=" F";
-                    }
-                }
-                categories.add(s);
+                snippets.add(new Snippet(lang, featureValues(line, features), 0));
             }
         } catch (IOException e) {
             e.printStackTrace();
@@ -60,59 +86,95 @@ public class lab3 {
         }
 
 
-        //converts every categoryh string into a snippet objext
-        ArrayList<Snippet> snippets = new ArrayList<>();
-        for(String c: categories){
-            ArrayList<Boolean> feats = new ArrayList<>();
-            String[] cs = c.split(" ");
-            String lang= cs[0];
-            for(int i=1; i<cs.length;i++){
-                if(cs[i].equals("T")){
-                    feats.add(true);
-                } else{
-                    feats.add(false);
-                }
-            }
-            snippets.add(new Snippet(lang, feats, (double) 1/ (double) categories.size()));
+        for(Snippet s: snippets){
+            s.weight=1.0/snippets.size();
         }
 
-        //this calculates entropy
-        double entropy=0;
-        double totalEnglishWeight=0;
-        int totalNumEnglish=0;
-        double totalDutchWeight=0;
-        int totalNumDutch=0;
+        Node root = treeBuilder(snippets, 0);
+
+//        System.out.println("root tests: " + features.get(root.featureIndex));
+//        System.out.println("true side:  " + root.trueChild.language);
+//        System.out.println("false side: " + root.falseChild.language);
+
+
+        //printTree(root, 0, features);
+
+        try (ObjectOutputStream oos = new ObjectOutputStream(Files.newOutputStream(Path.of(hypothosisOut)))) {
+            oos.writeObject(root);
+        } catch(IOException e){
+            e.printStackTrace();
+            throw new RuntimeException(e);
+        }
+
+
+
+
+    }//end of train
+
+    /// uses the training model to predict whether a line is in English or Dutch
+    /// @param examplePath: file with the examples
+    /// @param featuresPath: features file
+    /// @param hypothosisPath: where to write predictions
+    static void predict(String examplePath, String featuresPath, String hypothosisPath){
+
+    }
+
+
+
+    /// this function builds a tree
+    /// @param snippets: a list of snippets
+    /// @param depth: the current depth
+    /// @return node: the node for this part of the tree
+    public static Node treeBuilder(ArrayList<Snippet> snippets, int depth){
+        double totalEnglishWeight = 0;
+        double totalDutchWeight = 0;
         for(Snippet s: snippets){
             if(s.language.equals("en")){
                 totalEnglishWeight += s.weight;
-                totalNumEnglish++;
             }
             else{
                 totalDutchWeight += s.weight;
-                totalNumDutch++;
+            }
+        }
+        String label = "";
+        if(totalEnglishWeight>= totalDutchWeight){
+            label="en";
+        } else{
+            label="nl";
+        }
+
+
+        if(snippets.size()==0){
+            return new Node(label, -1, null, null);
+        }
+        if(totalEnglishWeight==0 || totalDutchWeight==0){
+            return new Node(label, -1, null, null);
+        }
+        if(depth==MAX_DEPTH){
+            return new Node(label, -1, null, null);
+        }
+
+
+
+        //entropy of the group
+        double entropy=0;
+        if(totalEnglishWeight+totalDutchWeight>0) {
+            double proportionEnglish = totalEnglishWeight / (totalEnglishWeight + totalDutchWeight);
+            double proportionDutch = totalDutchWeight / (totalEnglishWeight + totalDutchWeight);
+
+            if (proportionEnglish > 0) {
+                entropy -= proportionEnglish * (Math.log(proportionEnglish) / Math.log(2));
+            }
+            if (proportionDutch > 0) {
+                entropy -= proportionDutch * Math.log(proportionDutch) / Math.log(2);
             }
         }
 
-        //this here is to make sure there isn't any division by 0 going on
-        if(totalEnglishWeight+totalDutchWeight>0){
-            double proportionEnglish=totalEnglishWeight/(totalEnglishWeight+totalDutchWeight);
-            double proportionDutch=totalDutchWeight/(totalEnglishWeight+totalDutchWeight);
-
-            if(proportionEnglish>0){
-                entropy-=proportionEnglish * (Math.log(proportionEnglish) / Math.log(2));
-            }
-            if(proportionDutch>0){
-                entropy-=proportionDutch * Math.log(proportionDutch) / Math.log(2);
-            }
-        }
-        //System.out.println(entropy);
-        //System.out.println(snippets.size());
-        //System.out.println(snippets.toString());
 
 
-        //calculates gain for each feature
+        //gain of each feature
         ArrayList<Double> gain= new ArrayList<>();
-        for(int i=0; i<features.size(); i++){
+        for(int i=0; i<snippets.get(0).features.size(); i++){
             double trueEnglish = 0;
             double trueDutch = 0;
             double falseEnglish = 0;
@@ -167,145 +229,14 @@ public class lab3 {
 
             double g = entropy - (trueTotal / (trueTotal+falseTotal)) * trueEntropy - (falseTotal / (trueTotal+falseTotal)) * falseEntropy;
             gain.add(g);
-
         }
+
         int bestIndex = 0;
-        for (int i = 0; i < features.size(); i++) {
+        for (int i = 0; i < gain.size(); i++) {
             if(gain.get(i)>gain.get(bestIndex)){
                 bestIndex = i;
             }
-//            System.out.println(features.get(i) + ": " + gain.get(i));
         }
-        //System.out.println(features.get(bestIndex) +": "+ gain.get(bestIndex));
-
-
-        Node root = treeBuilder(snippets, 0);
-//        System.out.println("root tests: " + features.get(root.featureIndex));
-//        System.out.println("true side:  " + root.trueChild.language);
-//        System.out.println("false side: " + root.falseChild.language);
-
-
-        printTree(root, 0, features);
-
-
-    }//end of main
-
-    /// this function builds a tree
-    /// @param snippets: a list of snippets
-    /// @param depth: the current depth
-    /// @return node: the node for this part of the tree
-    public static Node treeBuilder(ArrayList<Snippet> snippets, int depth){
-        double totalEnglishWeight = 0;
-        double totalDutchWeight = 0;
-        for(Snippet s: snippets){
-            if(s.language.equals("en")){
-                totalEnglishWeight += s.weight;
-            }
-            else{
-                totalDutchWeight += s.weight;
-            }
-        }
-        String label = "";
-        if(totalEnglishWeight>= totalDutchWeight){
-            label="en";
-        } else{
-            label="nl";
-        }
-
-
-        if(snippets.size()==0){
-            return new Node(label, -1, null, null);
-        }
-        if(totalEnglishWeight==0 || totalDutchWeight==0){
-            return new Node(label, -1, null, null);
-        }
-        if(depth==MAX_DEPTH){
-            return new Node(label, -1, null, null);
-        }
-
-
-
-        //entropy of the group
-        double entropy=0;
-        if(totalEnglishWeight+totalDutchWeight>0) {
-            double proportionEnglish = totalEnglishWeight / (totalEnglishWeight + totalDutchWeight);
-            double proportionDutch = totalDutchWeight / (totalEnglishWeight + totalDutchWeight);
-
-            if (proportionEnglish > 0) {
-                entropy -= proportionEnglish * (Math.log(proportionEnglish) / Math.log(2));
-            }
-            if (proportionDutch > 0) {
-                entropy -= proportionDutch * Math.log(proportionDutch) / Math.log(2);
-            }
-        }
-
-
-
-            //gain of each feature
-            ArrayList<Double> gain= new ArrayList<>();
-            for(int i=0; i<snippets.get(0).features.size(); i++){
-                double trueEnglish = 0;
-                double trueDutch = 0;
-                double falseEnglish = 0;
-                double falseDutch = 0;
-                ArrayList<Boolean> trues = new  ArrayList<>();
-                ArrayList<Boolean> falses = new  ArrayList<>();
-
-                for(Snippet s: snippets){
-                    boolean hasFeature =s.features.get(i);
-                    if(s.language.equals("en")){
-                        if(hasFeature){
-                            trueEnglish+=s.weight;
-                        } else{
-                            falseEnglish+=s.weight;
-                        }
-                    } else{
-                        if(hasFeature){
-                            trueDutch+=s.weight;
-                        } else{
-                            falseDutch+=s.weight;
-                        }
-                    }
-                }
-                double trueTotal = trueEnglish+trueDutch;
-                double falseTotal = falseEnglish+falseDutch;
-
-                //calculates the entopy for the true values
-                double trueEntropy = 0;
-                if(trueTotal>0){
-                    double proportionEnglish = trueEnglish/trueTotal;
-                    if(proportionEnglish>0){
-                        trueEntropy-=proportionEnglish * (Math.log(proportionEnglish)/Math.log(2));
-                    }
-                    double proportionDutch = trueDutch/trueTotal;
-                    if(proportionDutch>0){
-                        trueEntropy-=proportionDutch * (Math.log(proportionDutch)/Math.log(2));
-                    }
-                }
-
-                //calculates tntropy for the false values
-                double falseEntropy = 0;
-                if(falseTotal>0){
-                    double proportionEnglish = falseEnglish/falseTotal;
-                    if(proportionEnglish>0){
-                        falseEntropy-=proportionEnglish * (Math.log(proportionEnglish)/Math.log(2));
-                    }
-                    double proportionDutch = falseDutch/falseTotal;
-                    if(proportionDutch>0){
-                        falseEntropy-=proportionDutch * (Math.log(proportionDutch)/Math.log(2));
-                    }
-                }
-
-                double g = entropy - (trueTotal / (trueTotal+falseTotal)) * trueEntropy - (falseTotal / (trueTotal+falseTotal)) * falseEntropy;
-                gain.add(g);
-            }
-
-            int bestIndex = 0;
-            for (int i = 0; i < gain.size(); i++) {
-                if(gain.get(i)>gain.get(bestIndex)){
-                    bestIndex = i;
-                }
-            }
         ArrayList<Snippet> trueList = new ArrayList<>();
         ArrayList<Snippet> falseList = new ArrayList<>();
         for(Snippet s: snippets){
@@ -324,7 +255,7 @@ public class lab3 {
         Node falseChild = treeBuilder(falseList, depth+1);
         return new Node(null, bestIndex, falseChild, trueChild);
 
-        }//end of treeBuilder
+    }//end of treeBuilder
 
 
     /// this prints the three
@@ -338,7 +269,7 @@ public class lab3 {
             indent+="   ";
         }
         if(node.featureIndex==-1){
-            System.out.println(indent+node.language);
+            System.out.println(indent +node.language);
         } else{
             System.out.println(indent+features.get(node.featureIndex)+"?");
             System.out.println(indent+" true:");
@@ -348,12 +279,13 @@ public class lab3 {
         }
     }
 
+
 }//end of lab3 class
 
 
 //this turns every snippet of 15 words into an object where each it contains
 //the language of the snippet and a boolean list of the features, saying if it's true or false
-class Snippet{
+class Snippet implements Serializable{
     String language;
     ArrayList<Boolean> features;
     double weight;
@@ -368,7 +300,7 @@ class Snippet{
 //goood
 
 //makes a node object for the tree
-class Node{
+class Node implements Serializable {
     String language;
     int featureIndex;
     Node falseChild;
