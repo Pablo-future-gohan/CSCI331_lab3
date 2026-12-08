@@ -26,11 +26,9 @@ ij
 oe
 een
 het
-the
-and
 of
 van
-oe
+
 
 I had asked Claude for ideas of features to split on and decided on the first 10 orignally.
 My adaboost was giving me the same accuracy across stumps so I added more but I have the same accuracy, so I left hem
@@ -51,9 +49,10 @@ Max depth 7 accuracy: 92.3%
 10 stump accuracy: 90.9091%
 50 stump accuracy: 90.9091%
 I'm not sure exactly why, but the accuracy is the same across all stumps. I tried changing lots of things
-arounds but the accuracy remained the smae
+arounds but the accuracy remained the same
 
 
+5. XOR results:
+100% on decision trees
+50% accurate on adaboost
 
-For decision trees, depth of 6 was best, at 91% accuracy. I started at depth of
-3 and it was 85%. 6 and 7 were both the same accuracy, then 8 depth dropped a percent

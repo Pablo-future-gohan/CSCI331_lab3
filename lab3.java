@@ -9,15 +9,7 @@ import java.util.Locale;
 /// Daniel "Pablo: Popovich
 /// December 7, 2026
 public class lab3 {
-
-    //6 = 93
-    //5=91.6
-    //4=91.6
-    //7=92.3
-    //1=78
-    //2=82
-    //3=86
-    static final int MAX_DEPTH = 3;
+    static final int MAX_DEPTH = 6;
     static final int NUM_STUMPS=50;
     public static void main(String[] args) {
 
@@ -451,6 +443,7 @@ public class lab3 {
 //this turns every snippet of 15 words into an object where each it contains
 //the language of the snippet and a boolean list of the features, saying if it's true or false
 class Snippet implements Serializable{
+    private static final long serialVersionUID = 1L;
     String language;
     ArrayList<Boolean> features;
     double weight;
@@ -466,6 +459,7 @@ class Snippet implements Serializable{
 
 //makes a node object for the tree
 class Node implements Serializable {
+    private static final long serialVersionUID = 1L;
     String language;
     int featureIndex;
     Node falseChild;
@@ -482,6 +476,7 @@ class Node implements Serializable {
 
 //adaboost model
 class Model implements Serializable{
+    private static final long serialVersionUID = 1L;
     ArrayList<Node> trees;
     ArrayList<Double> weights;
 
