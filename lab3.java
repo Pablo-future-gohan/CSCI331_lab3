@@ -5,10 +5,20 @@ import java.util.ArrayList;
 import java.nio.file.Files;
 import java.util.Locale;
 
+/// this uses decision teres and adaboost to see if 15 word snippets are English or dutch
+/// Daniel "Pablo: Popovich
+/// December 7, 2026
 public class lab3 {
 
+    //6 = 93
+    //5=91.6
+    //4=91.6
+    //7=92.3
+    //1=78
+    //2=82
+    //3=86
     static final int MAX_DEPTH = 3;
-    static final int NUM_STUMPS=1;
+    static final int NUM_STUMPS=50;
     public static void main(String[] args) {
 
         //decides whether to train or predict
@@ -120,9 +130,97 @@ public class lab3 {
         }
 
         //adaboost
-        else{
-            treeBuilder(snippets, 0, NUM_STUMPS);
-        }
+        else {
+
+            ArrayList<Node> trees = new ArrayList<>();
+            ArrayList<Double> weights = new ArrayList<>();
+
+            for (int i = 0; i < NUM_STUMPS; i++) {
+                Node stump = treeBuilder(snippets, 0, 1);
+                //this calculates the error
+                ArrayList<Boolean> correct = new ArrayList<>();
+                double error = 0;
+                for (Snippet s : snippets) {
+                    Node current = stump;
+                    while (current.featureIndex != -1) {
+                        if (s.features.get(current.featureIndex)) {
+                            current = current.trueChild;
+                        } else {
+                            current = current.falseChild;
+                        }
+                    }
+                    if (current.language.equals(s.language)) {
+                        correct.add(true);
+                    } else {
+                        correct.add(false);
+                        error += s.weight;
+                    }
+
+                }
+
+                //this is for xor
+                if (error == 0){
+                    error=0.0000001;
+                }
+                if(error>0.5){
+                    break;
+                }
+
+
+                double alpha = 0.5 * Math.log((1 - error) / error);
+                //System.out.println("Round " + i + " error: " + error + " alpha: " + alpha);
+                trees.add(stump);
+                weights.add(alpha);
+
+                //second walkthrough
+                for (Snippet s : snippets) {
+                    Node current = stump;
+                    while (current.featureIndex != -1) {
+                        if (s.features.get(current.featureIndex)) {
+                            current = current.trueChild;
+                        } else {
+                            current = current.falseChild;
+                        }
+                    }
+                    int y;
+                    int h;
+                    if(s.language.equals("en")){
+                        y=1;
+                    } else{
+                        y=-1;
+                    }
+                    if(current.language.equals("en")){
+                        h=1;
+                    } else{
+                        h=-1;
+                    }
+
+
+                    s.weight*=Math.exp(-alpha* y*h);
+                }
+                //normalization
+                double sum=0;
+                for(Snippet s : snippets) {
+                    sum+=s.weight;
+                }
+                for(Snippet s : snippets) {
+                    s.weight/=sum;
+                }
+
+            }
+
+            //System.out.println("Total trees in ensemble: " + trees.size());
+
+            Model model = new Model(trees, weights);
+            try (ObjectOutputStream oos = new ObjectOutputStream(Files.newOutputStream(Path.of(hypothosisOut)))) {
+                oos.writeObject(model);
+            } catch (IOException e) {
+                e.printStackTrace();
+                throw new RuntimeException(e);
+            }
+
+        }//end of adaboost
+
 
 
 

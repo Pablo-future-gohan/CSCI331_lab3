@@ -1,0 +1,59 @@
+1. How to use the code
+To train the model use: java lab3 train <examples> <features> <hypothesisOut> <learning-type>
+where:
+<examples> is the file of 15 word snippets,
+<features> is the features to test on,
+<hypothosisOut> is the file to write to,
+and <learning-type> is either dt or ada
+
+To predict:
+java lab3 predict <examples> <features> <hypothesis>
+where:
+<examples> is the file of 15 word snippets,
+<features> is the features to test on,
+<hypothosisOut> is the file to write to,
+
+
+2. Features chosen
+These are my list of features:
+q
+w
+the
+and
+ing
+de
+ij
+oe
+een
+het
+the
+and
+of
+van
+oe
+
+I had asked Claude for ideas of features to split on and decided on the first 10 orignally.
+My adaboost was giving me the same accuracy across stumps so I added more but I have the same accuracy, so I left hem
+
+
+3. Decision tree results
+Max depth 1 accuracy: 78%
+Max depth 2 accuracy: 82%
+Max depth 3 accuracy: 86%
+Max depth 4 accuracy: 91.6%
+Max depth 5 accuracy: 91.6%
+Max depth 6 accuracy: 93%
+Max depth 7 accuracy: 92.3%
+
+
+4. Adaboost results:
+1 stump accuracy: 90.9091%
+10 stump accuracy: 90.9091%
+50 stump accuracy: 90.9091%
+I'm not sure exactly why, but the accuracy is the same across all stumps. I tried changing lots of things
+arounds but the accuracy remained the smae
+
+
+
+For decision trees, depth of 6 was best, at 91% accuracy. I started at depth of
+3 and it was 85%. 6 and 7 were both the same accuracy, then 8 depth dropped a percent
